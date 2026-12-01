@@ -1,4 +1,4 @@
-TCS TOWING QUOTES - ONLINE QUOTE SYSTEM (Version 1.0, pack REV2)
+TCS TOWING QUOTES - ONLINE QUOTE SYSTEM (Version 1.0, pack REV4)
 ==================================================================
 
 WHAT THIS IS
@@ -6,7 +6,15 @@ A web app (installs on the phone like an app) to build a towing quote anywhere, 
 PDF and send it to the customer by WhatsApp or email. The customer gets a link to view, download, accept
 or decline. Data is kept in your own Neon PostgreSQL database (separate tcsq_ tables). Sign-in is Google.
 
-WHAT IS NEW IN REV2 (desktop layout, as in the mockup, and the TCS logo built in)
+WHAT IS NEW IN REV4 - CLICK ON THE MAP
+ - Route section has a map you can click: set A (pickup) and B (destination) by clicking or tapping the place,
+   or type an address and press Find (or Enter) and choose from the list. 'Use my location' sets your GPS position.
+   When A and B are both set, the distance and the route line are worked out by themselves.
+ - Drag the map to move it; + / - or double-click to zoom.
+ - IMPORTANT: run scripts\RUN_DEPLOY.bat once after uploading (press Enter twice). Find and the address of a
+   clicked point need the updated API; until then they show an error. Typing km by hand always works.
+
+WHAT WAS NEW IN REV2 (desktop layout, as in the mockup, and the TCS logo built in)
  - The TCS Towing logo is built into the app: header, sign-in page, live preview, customer page and every PDF.
    A logo chosen in Settings still wins; remove it there and the built-in one comes back.
  - Header bar with your logo (Settings), date/time and the signed-in user; status bar at the bottom.
