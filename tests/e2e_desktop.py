@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pg.check(F('s', 'vat.registered'))
     Image.new('RGB', (300, 80), (215, 25, 32)).save(SH + 'logo_test.png')
     pg.set_input_files('#logo-file', SH + 'logo_test.png'); pg.wait_for_selector('#logo-prev img')
-    pg.click('[data-act="save-settings"]'); pg.wait_for_selector('.toast.show.ok'); pg.wait_for_selector('.hb img'); ok('settings saved; uploaded logo replaces the text brand in the header')
+    pg.click('[data-act="save-settings"]'); pg.wait_for_selector('.toast.show.ok'); pg.wait_for_selector('.hb img'); assert 'R0lGOD' not in (pg.get_attribute('.hb img','src') or ''); ok('settings saved; header shows a logo')
     # ---- one-page editor with live preview
     pg.goto(BASE + '/#/quote/new'); pg.wait_for_selector('.ed-side'); pg.wait_for_selector('#sec-pricing')
     assert pg.locator('#sec-cust, #sec-route, #sec-pricing').count() == 3; ok('desktop editor shows Customer, Vehicle, Route and Pricing on one page')

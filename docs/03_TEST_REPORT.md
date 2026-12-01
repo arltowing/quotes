@@ -1,4 +1,4 @@
-# TCS Quote - Test Report (Version 1.0, pack REV2)
+# TCS Quote - Test Report (Version 1.0, pack REV2 + built-in logo)
 
 ## Summary
 Every automated suite below passed. They run against a **test copy** of the environment, not your live Neon database and not real Google, WhatsApp or OpenStreetMap servers. Section 3 lists what has *not* been seen working yet.
@@ -12,7 +12,7 @@ Every automated suite below passed. They run against a **test copy** of the envi
 | `tests/e2e.py` | **44 checks** in Chromium at phone size: sign-in, settings, 4-step quote, live totals, distance, WhatsApp/e-mail links, PDF, customer link in a separate browser, accept, offline draft + auto-upload, offline app start, revise, customers, delete/restore, CSV, staff limits, session expiry, desktop smoke test | Pass |
 | `tests/e2e_desktop.py` | **26 checks** in Chromium at 1500 px: header (brand/logo, date/time, user), status bar, one-page form, **live preview updates while typing**, **map with route line + A/B pins**, **map tile maths verified independently**, R2,838.20 in bar and preview, stepper scrolling, PDF preview download, Review & send, finalise, switching to phone width and back without losing data | Pass |
 
-No browser console errors in any suite. Test screenshots are in `docs/screens/` (the map there shows plain grey test tiles, not real map tiles).
+No browser console errors in any suite. The built-in logo was checked inside the real app (header, sign-in page, Settings preview, live preview, customer page, phone header) and in a PDF downloaded from the customer page. Test screenshots are in `docs/screens/` (the map there shows plain grey test tiles, not real map tiles).
 
 ## 2. How the test copy differs from live
 - The API ran on a SQLite stand-in for Neon PostgreSQL and a stand-in for the `hono` package. The test refuses mismatched query parameters, but PostgreSQL itself has not run the REV2 code.
