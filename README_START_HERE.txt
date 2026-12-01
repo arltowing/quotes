@@ -6,7 +6,9 @@ A web app (installs on the phone like an app) to build a towing quote anywhere, 
 PDF and send it to the customer by WhatsApp or email. The customer gets a link to view, download, accept
 or decline. Data is kept in your own Neon PostgreSQL database (separate tcsq_ tables). Sign-in is Google.
 
-WHAT IS NEW IN REV2 (desktop layout, as in the mockup)
+WHAT IS NEW IN REV2 (desktop layout, as in the mockup, and the TCS logo built in)
+ - The TCS Towing logo is built into the app: header, sign-in page, live preview, customer page and every PDF.
+   A logo chosen in Settings still wins; remove it there and the built-in one comes back.
  - Header bar with your logo (Settings), date/time and the signed-in user; status bar at the bottom.
  - Wide screens (1100 px and up): Customer, Vehicle, Route and Pricing on ONE page, with a LIVE
    quotation preview on the right that updates as you type. Print and PDF preview buttons on it.
@@ -26,7 +28,7 @@ WHAT IS IN THIS PACK
   docs/           01_DEPLOYMENT_GUIDE.md, 02_USER_MANUAL.md, 03_TEST_REPORT.md
   tests/          The automated tests that were run (optional, for developers)
 
-TO UPDATE YOUR LIVE SYSTEM FROM REV1 (about 10 minutes)
+TO UPDATE YOUR LIVE SYSTEM (about 10 minutes)
   1. Upload the contents of this pack to the GitHub repo 'quotes' (same way as before; replace files).
      Wait for the green tick under Actions.
   2. Double-click scripts\RUN_DEPLOY.bat (press Enter twice to accept the defaults). Wait for SUCCESS.
