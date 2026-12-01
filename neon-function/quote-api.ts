@@ -10,7 +10,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 const DEFAULT_APP_ORIGIN = 'https://quotes.tcstowing.co.za'; // address of the web app (change with Deploy script -AppOrigin)
 const APP_ORIGIN = ((typeof process !== 'undefined' && process.env && process.env.TCSQ_APP_ORIGIN) || DEFAULT_APP_ORIGIN).replace(/\/$/, '');
 const ALLOWED_ORIGINS = [APP_ORIGIN, 'http://localhost:8080', 'http://127.0.0.1:8080'];
-const GOOGLE_CLIENT_ID = '322626588102-qmaia9f7v88s1t7he54ffq9gorckj08f.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = '198199325577-hfl1sqsphebqtakesm40b7a82i0sv32t.apps.googleusercontent.com';
 const SESSION_DAYS = 7;
 const LINK_GRACE_DAYS = 30; // public quote link keeps working this long after the validity date
 const GEOCODER_URL = (typeof process !== 'undefined' && process.env && process.env.TCSQ_GEOCODER_URL) || 'https://nominatim.openstreetmap.org/search';
