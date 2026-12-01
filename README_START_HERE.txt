@@ -1,34 +1,43 @@
-TCS TOWING QUOTES - ONLINE QUOTE SYSTEM (Version 1.0, pack REV1)
+TCS TOWING QUOTES - ONLINE QUOTE SYSTEM (Version 1.0, pack REV2)
 ==================================================================
 
 WHAT THIS IS
-A mobile-friendly web app (installs on the phone like an app) to build a towing quote anywhere,
-save it online, make the PDF and send it to the customer by WhatsApp or email. The customer gets a
-link where they can view, download, accept or decline.
-Data is kept in your own Neon PostgreSQL database (separate tcsq_ tables). Sign-in is Google.
+A web app (installs on the phone like an app) to build a towing quote anywhere, save it online, make the
+PDF and send it to the customer by WhatsApp or email. The customer gets a link to view, download, accept
+or decline. Data is kept in your own Neon PostgreSQL database (separate tcsq_ tables). Sign-in is Google.
+
+WHAT IS NEW IN REV2 (desktop layout, as in the mockup)
+ - Header bar with your logo (Settings), date/time and the signed-in user; status bar at the bottom.
+ - Wide screens (1100 px and up): Customer, Vehicle, Route and Pricing on ONE page, with a LIVE
+   quotation preview on the right that updates as you type. Print and PDF preview buttons on it.
+ - Route map after "Calculate distance": route line, A and B pins, km and time (OpenStreetMap).
+   Needs the API to be re-deployed once (RUN_DEPLOY.bat) - until then the app works as before, without the map.
+ - Phones keep the 4-step layout. Narrowing the window switches layouts without losing what you typed.
+ - Fixed deploy script (no more EBUSY error; asks you to sign in to Neon when the login has expired).
+ - The pack now carries your live settings: API address, new Google Client ID, the three owner e-mails,
+   the GitHub Pages workflow and the CNAME file.
 
 WHAT IS IN THIS PACK
-  web/            The app (upload this to your web address). Open config.js - the deploy script fills it in.
-  neon-function/  The API (runs as its own Neon Function: tcsquoteapi). Does not touch the Marketplace.
-  database/       TCSQ_SCHEMA.sql - the tables (the deploy script runs it for you).
+  web/            The app (published by the GitHub workflow). config.js already has your API address.
+  neon-function/  The API (Neon Function: tcsquoteapi). Does not touch the Marketplace.
+  database/       TCSQ_SCHEMA.sql - the tables (safe to run again).
   scripts/        RUN_DEPLOY.bat  and  RUN_TEST.bat
-  docs/           01_DEPLOYMENT_GUIDE.md   <- follow this first
-                  02_USER_MANUAL.md        <- for you and your staff
-                  03_TEST_REPORT.md        <- what was tested, and what was NOT
+  .github/        pages.yml - publishes the web folder to GitHub Pages.   CNAME - your web address.
+  docs/           01_DEPLOYMENT_GUIDE.md, 02_USER_MANUAL.md, 03_TEST_REPORT.md
   tests/          The automated tests that were run (optional, for developers)
 
-QUICK START (about 30 minutes)
-  1. Read docs/01_DEPLOYMENT_GUIDE.md and do steps 1 to 6.
-  2. Sign in on your phone, open Settings, fill in your real company details and prices.
-  3. Add your staff under Users.
-  4. Do the "first-run checklist" in the guide BEFORE sending a real quote to a real customer.
+TO UPDATE YOUR LIVE SYSTEM FROM REV1 (about 10 minutes)
+  1. Upload the contents of this pack to the GitHub repo 'quotes' (same way as before; replace files).
+     Wait for the green tick under Actions.
+  2. Double-click scripts\RUN_DEPLOY.bat (press Enter twice to accept the defaults). Wait for SUCCESS.
+     This updates the API so that the map can show the route line. The web app itself already works without it.
+  3. Press Ctrl+F5 on https://quotes.tcstowing.co.za and open New quote on a PC.
 
-IMPORTANT HONESTY NOTE
-The app was tested in a browser against a test copy of the API. It has NOT yet been run against your
-live Neon database, real Google sign-in, the real map service, or a real WhatsApp share. The first-run
-checklist in the guide is how you confirm those four things. See docs/03_TEST_REPORT.md.
+HONESTY NOTE
+Tested in a real browser at desktop and phone sizes against a test copy of the API (see docs/03_TEST_REPORT.md).
+NOT yet seen working by me: the live map tiles from OpenStreetMap, your live Neon database after this update,
+WhatsApp/Share-PDF on a real phone. The map tiles load from tile.openstreetmap.org (a free community service).
 
 NOT IN VERSION 1.0 (planned next stage)
-Jobs, invoices, payments, expenses, tax reports, quotes emailed by the server with the PDF attached,
-PDF copies stored online, automatic Google Drive backup. Today: quotes, customers, PDF, sharing,
-customer accept/decline, backup/export (JSON and CSV for the accountant).
+Jobs, invoices, payments, expenses, tax reports, quotes e-mailed by the server with the PDF attached,
+automatic Google Drive backup.
