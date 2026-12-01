@@ -613,13 +613,47 @@ async function leg(a, b, withLine) {
   }
   return out;
 }
+async function geocodeMany(text, limit) {
+  const rows = await fetchJson(`${GEOCODER_URL}?format=jsonv2&limit=${limit}&countrycodes=za&q=${encodeURIComponent(text)}`);
+  return (Array.isArray(rows) ? rows : []).map((r) => ({ lat: Math.round(Number(r.lat) * 1e6) / 1e6, lon: Math.round(Number(r.lon) * 1e6) / 1e6, name: String(r.display_name || text).slice(0, 200) }))
+    .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lon));
+}
+function readPoint(p) {
+  if (p == null || p === '') return null;
+  if (typeof p !== 'object') throw new HttpError(400, 'Invalid map point');
+  const lat = Number(p.lat), lon = Number(p.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) throw new HttpError(400, 'Invalid map point');
+  return { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
+}
+const REVERSE_URL = GEOCODER_URL.replace(/\/search$/, '/reverse');
+// address search: up to 5 choices (button press only - never search-as-you-type, as the free service asks)
+app.post('/api/geocode', async (c) => {
+  await requireUser(c);
+  const q = clean((await body(c)).q, 200);
+  if (q.length < 3) throw new HttpError(400, 'Type at least 3 letters of the address');
+  try { return c.json({ results: await geocodeMany(q, 5) }); }
+  catch (e) { throw new HttpError(502, 'The address search is not available right now. Click the place on the map instead, or type the kilometres by hand.'); }
+});
+// address of a point clicked on the map
+app.post('/api/reverse', async (c) => {
+  await requireUser(c);
+  const pt = readPoint(await body(c));
+  if (!pt) throw new HttpError(400, 'Invalid map point');
+  try {
+    const r = await fetchJson(`${REVERSE_URL}?format=jsonv2&zoom=18&lat=${pt.lat}&lon=${pt.lon}`);
+    return c.json({ name: r && r.display_name ? String(r.display_name).slice(0, 200) : null });
+  } catch (e) { return c.json({ name: null }); }
+});
 app.post('/api/distance', async (c) => {
   await requireUser(c);
   const b = await body(c);
   const pickup = clean(b.pickup, 300), destination = clean(b.destination, 300), base = clean(b.base, 300);
-  if (!pickup || !destination) throw new HttpError(400, 'Enter both the pickup and the destination address');
+  const pp = readPoint(b.pickupPoint), dp = readPoint(b.destinationPoint);
+  if ((!pickup && !pp) || (!destination && !dp)) throw new HttpError(400, 'Enter both the pickup and the destination address');
   try {
-    const P = await geocode(pickup); const D = await geocode(destination); const B = base ? await geocode(base) : null;
+    const P = pp ? { ...pp, name: pickup || `${pp.lat}, ${pp.lon}` } : await geocode(pickup);
+    const D = dp ? { ...dp, name: destination || `${dp.lat}, ${dp.lon}` } : await geocode(destination);
+    const B = base ? await geocode(base) : null;
     const loaded = await leg(P, D, true);
     const dead = B ? await leg(B, P) : null;
     const ret = B ? await leg(D, B) : null;

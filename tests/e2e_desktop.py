@@ -61,15 +61,14 @@ with sync_playwright() as p:
     pg.fill(F('q', 'route.pickup'), '12 Main Road, Vanderbijlpark'); pg.fill(F('q', 'route.destination'), '45 Industrial Road, Johannesburg')
     pg.click('[data-act="calc-dist"]'); pg.wait_for_selector('#map svg polyline'); pg.wait_for_selector('#dist-result .notice.ok')
     km = float(pg.input_value(F('q', 'route.kmLoaded'))); assert 80 < km < 90; ok(f'distance calculated ({km} km) without the form jumping/re-rendering the other sections')
-    assert pg.locator('#map svg polyline').count() == 2 and pg.locator('#map svg g circle').count() == 2; assert 'km' in pg.inner_text('#map'); assert 'OpenStreetMap' in pg.inner_text('#map'); ok('map shows the route line, A and B pins, distance badge and OpenStreetMap credit')
+    assert pg.locator('#map svg polyline').count() == 2 and pg.locator('#map .mv-pin').count() == 2; assert 'OpenStreetMap' in pg.inner_text('#map'); ok('map shows the route line, A and B pins and OpenStreetMap credit')
     # tile maths: pick up the zoom from requested URLs and verify that tiles covering A and B were requested
     pg.wait_for_function("document.querySelectorAll('#map img').length>0")
-    urls = [u for u in tiles if '/tile.openstreetmap.org/' in u.replace('https://', '/')]
-    zs = {int(u.split('/')[3]) for u in urls}; assert len(zs) == 1; z = zs.pop()
-    # coordinates are the API stub values: start (-26.7, 27.85)
-    ex, ey = tile_of(-26.7 - 0.0, 27.85, z); req = {(int(u.split('/')[4]), int(u.split('/')[5].split('.')[0])) for u in urls}
-    assert (ex, ey) in req, ((ex, ey), sorted(req)[:6], z); ok(f'map tile maths verified independently (zoom {z}: the tile containing pickup A was requested)')
-    pins = pg.evaluate("[...document.querySelectorAll('#map svg g')].map(g=>g.getAttribute('transform'))"); box = pg.locator('#map').bounding_box()
+    shown = pg.evaluate("[...document.querySelectorAll('#map img')].map(i=>i.src)")
+    zs = {int(u.split('/')[3]) for u in shown}; assert len(zs) == 1; z = zs.pop(); req = {(int(u.split('/')[4]), int(u.split('/')[5].split('.')[0])) for u in shown}
+    ex, ey = tile_of(-26.7, 27.85, z)
+    assert (ex, ey) in req, ((ex, ey), sorted(req)[:6], z); ok(f'map tile maths verified independently (zoom {z}: the tile containing the route start is shown)')
+    pins = pg.evaluate("[...document.querySelectorAll('#map .mv-pin')].map(g=>g.getAttribute('transform'))"); box = pg.locator('#map').bounding_box()
     for t in pins:
         x, y = map(float, re.findall(r'-?[\d.]+', t)); assert 0 < x < box['width'] and 0 < y < box['height'], (t, box)
     ok('both pins sit inside the map frame')
@@ -95,7 +94,7 @@ with sync_playwright() as p:
     # draft survives, map disappears when addresses are edited
     pg.goto(BASE + '/#/quote/new'); pg.wait_for_selector('.ed-side')
     pg.fill(F('q', 'customer.name'), 'Map Test'); pg.fill(F('q', 'route.pickup'), 'A'); pg.fill(F('q', 'route.destination'), 'B'); pg.click('[data-act="calc-dist"]'); pg.wait_for_selector('#map svg')
-    pg.fill(F('q', 'route.pickup'), 'A2'); assert pg.locator('#map').count() == 0; ok('editing an address removes the old (stale) map')
+    pg.fill(F('q', 'route.pickup'), 'A2'); assert pg.locator('#map svg polyline').count() == 0 and pg.locator('#map [data-pin="A"]').count() == 0; ok('editing an address removes the old (stale) route and pin from the map')
     # ---- shrink to phone width: layout switches to the 4-step mode
     pg.set_viewport_size({'width': 420, 'height': 850}); pg.wait_for_timeout(700)
     assert pg.locator('.ed-side').count() == 0 and pg.locator('#sec-cust').count() == 0 and pg.is_visible('.side'); ok('narrowing the window switches to the phone layout (4 steps, bottom menu)')

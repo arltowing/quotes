@@ -11,7 +11,8 @@ const webDir = path.join(here, '../../web');
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u, o) => {
   u = String(u);
-  if (u.includes('nominatim')) { const q = decodeURIComponent(u.split('q=')[1]); if (/nowhere/i.test(q)) return new Response('[]'); return new Response(JSON.stringify([{ lat: String(-26.7 + q.length / 100), lon: String(27.8 + q.length / 100), display_name: 'Found: ' + q + ', South Africa' }])); }
+  if (u.includes('nominatim') && u.includes('/reverse')) { const la = Number(u.match(/lat=([-\d.]+)/)[1]), lo = Number(u.match(/lon=([-\d.]+)/)[1]); return new Response(JSON.stringify({ display_name: 'Clicked ' + la.toFixed(3) + ' ' + lo.toFixed(3) + ', Test Street, Vanderbijlpark, Emfuleni Local Municipality, Gauteng, 1911, South Africa' })); }
+  if (u.includes('nominatim')) { const q = decodeURIComponent(u.split('q=')[1]); const lim = Number((u.match(/limit=(\d+)/) || [0, 1])[1]); if (/nowhere/i.test(q)) return new Response('[]'); return new Response(JSON.stringify(Array.from({ length: Math.min(lim, /one/i.test(q) ? 1 : 3) }, (_, i) => ({ lat: String(-26.7 + q.length / 100 + i * 0.05), lon: String(27.8 + q.length / 100), display_name: 'Found ' + (i + 1) + ': ' + q + ', Gauteng, South Africa' })))); }
   if (u.includes('/route/v1/driving/')) { const n = u.length % 7; const withLine = u.includes('geometries=geojson'); return new Response(JSON.stringify({ routes: [{ distance: 86400 - n * 1000, duration: 4500, ...(withLine ? { geometry: { coordinates: Array.from({ length: 60 }, (_, i) => [27.85 + i * 0.002, -26.7 + i * 0.006 + Math.sin(i / 6) * 0.01]) } } : {}) }] })); }
   return realFetch(u, o);
 };

@@ -12,7 +12,8 @@ Tap the red **+ New quote**.
 
 **On a phone:** the same, in 4 steps:
 1. **Customer & vehicle** - Search an existing customer by name or number, or type a new one. Name and cellphone (or email) are needed. Pick the vehicle condition; *Non-running* and *Winch required* fill in the loading and winch fees from Settings.
-2. **Route** - Type the pickup and destination. Tap **Calculate distance** for a map estimate (the route is drawn on a map with pins A and B), then check the "found as" addresses match what the customer said. You can type the km yourself at any time. Tick or untick *base to pickup* and *return to base* to decide what you charge for. **Check in Google Maps** opens the route.
+2. **Route** - **Easiest:** on the map, the button *A Pickup* is selected - click (or tap) the pickup place; it switches to *B Destination* - click the destination. The addresses fill in and the distance is worked out by itself. Or type an address and press **Find** (or Enter) and choose the right one from the list. **Use my location** puts A (or B) where your phone is. Drag the map to move it; + / - or double-click to zoom. Typing a new address removes that pin - press Find again.
+   Older way, still works: Type the pickup and destination. Tap **Calculate distance** for a map estimate (the route is drawn on a map with pins A and B), then check the "found as" addresses match what the customer said. You can type the km yourself at any time. Tick or untick *base to pickup* and *return to base* to decide what you charge for. **Check in Google Maps** opens the route.
 3. **Pricing** - Everything starts from your Settings and can be changed per quote: call-out, rate per km, loading, winch, tolls, waiting time, night/weekend/holiday surcharge, extra charges, discount, VAT. The total at the bottom updates as you type. A minimum charge tops the price up if the job comes out lower.
 4. **Preview & send** - Check the quote. Press **Finalise & share**.
 

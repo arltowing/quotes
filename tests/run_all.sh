@@ -12,4 +12,5 @@ echo "== API (real SQL on SQLite stand-in)"; node tests/harness/build-api.mjs; n
 echo "== PDF"; node tests/pdf.test.js
 echo "== browser: phone layout"; start_server 8765; TCSQ_PORT=8765 python tests/e2e.py; kill $SERVER_PID
 echo "== browser: desktop layout"; start_server 8766; TCSQ_PORT=8766 python tests/e2e_desktop.py; kill $SERVER_PID
+echo "== browser: clickable map + Find"; start_server 8767; TCSQ_PORT=8767 python tests/e2e_map.py; kill $SERVER_PID
 echo; echo "ALL SUITES PASSED"

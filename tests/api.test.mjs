@@ -151,7 +151,8 @@ r = await call('GET', '/api/export/backup', { token: owner }); assert.equal(r.st
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u) => {
   u = String(u);
-  if (u.includes('/search')) { const q = decodeURIComponent(u.split('q=')[1]); if (q.includes('Nowhere')) return new Response('[]'); const n = q.length; return new Response(JSON.stringify([{ lat: String(-26 + n / 100), lon: String(27 + n / 100), display_name: 'Found: ' + q }])); }
+  if (u.includes('/reverse')) { const la = u.match(/lat=([-\d.]+)/)[1], lo = u.match(/lon=([-\d.]+)/)[1]; return new Response(JSON.stringify({ display_name: 'Clicked place ' + la + ',' + lo + ', Vanderbijlpark, Emfuleni Local Municipality, Gauteng, 1911, South Africa' })); }
+  if (u.includes('/search')) { const q = decodeURIComponent(u.split('q=')[1]); const lim = Number((u.match(/limit=(\d+)/) || [0, 1])[1]); if (q.includes('Nowhere')) return new Response('[]'); const n = q.length; return new Response(JSON.stringify(Array.from({ length: Math.min(lim, 3) }, (_, i) => ({ lat: String(-26 + n / 100 + i / 10), lon: String(27 + n / 100), display_name: 'Found ' + (i + 1) + ': ' + q })))); }
   if (u.includes('/route/v1/driving/')) { const withLine = u.includes('geometries=geojson'); return new Response(JSON.stringify({ routes: [{ distance: 86400, duration: 4500, ...(withLine ? { geometry: { coordinates: Array.from({ length: 400 }, (_, i) => [27.8 + i / 1000, -26.7 + i / 1000]) } } : {}) }] })); }
   throw new Error('unexpected fetch ' + u);
 };
@@ -159,6 +160,15 @@ r = await call('POST', '/api/distance', { token: staff, body: { pickup: 'Vanderb
 assert.equal(r.status, 200); assert.equal(r.json.loaded.km, 86.4); assert.equal(r.json.loaded.minutes, 75); assert.ok(r.json.dead && r.json.return); ok('distance: 3 legs from stubbed OSRM');
 assert.ok(r.json.geo && r.json.geo.pickup && r.json.geo.destination && r.json.geo.base); assert.ok(r.json.geo.line.length > 50 && r.json.geo.line.length <= 145, 'line length ' + r.json.geo.line.length); assert.equal(r.json.loaded.line, undefined); assert.ok(Array.isArray(r.json.geo.line[0]) && Math.abs(r.json.geo.line[0][0] + 26.7) < 0.01); ok('distance: route line for the map, downsampled to ' + r.json.geo.line.length + ' points');
 r = await call('POST', '/api/distance', { token: staff, body: { pickup: 'Nowhere', destination: 'Johannesburg' } }); assert.equal(r.status, 422); ok('unknown address gives a clear error');
+r = await call('POST', '/api/geocode', { token: staff, body: { q: 'Main Road' } }); assert.equal(r.status, 200); assert.equal(r.json.results.length, 3); assert.ok(r.json.results[0].name.startsWith('Found 1')); ok('address search returns several choices');
+assert.equal((await call('POST', '/api/geocode', { token: staff, body: { q: 'ab' } })).status, 400); ok('address search needs 3+ letters');
+r = await call('POST', '/api/geocode', { token: staff, body: { q: 'Nowhere land' } }); assert.equal(r.json.results.length, 0); ok('no match gives an empty list');
+r = await call('POST', '/api/reverse', { token: staff, body: { lat: -26.7123456, lon: 27.8312345 } }); assert.ok(r.json.name.includes('Clicked place -26.712346,27.831235')); ok('clicked map point -> address (coordinates rounded to 6 decimals)');
+assert.equal((await call('POST', '/api/reverse', { token: staff, body: { lat: 'x', lon: 27 } })).status, 400); assert.equal((await call('POST', '/api/reverse', { token: staff, body: { lat: 95, lon: 27 } })).status, 400); ok('invalid map points are refused');
+r = await call('POST', '/api/distance', { token: staff, body: { pickup: '', destination: 'Somewhere', pickupPoint: { lat: -26.7, lon: 27.85 }, destinationPoint: { lat: -26.2, lon: 28.04 } } });
+assert.equal(r.status, 200); assert.deepEqual(r.json.geo.pickup, { lat: -26.7, lon: 27.85 }); assert.deepEqual(r.json.geo.destination, { lat: -26.2, lon: 28.04 }); assert.equal(r.json.places.pickup, '-26.7, 27.85'); assert.equal(r.json.places.destination, 'Somewhere'); ok('distance from two clicked map points (no address lookup needed)');
+assert.equal((await call('POST', '/api/distance', { token: staff, body: { destination: 'x', pickupPoint: { lat: 200, lon: 1 } } })).status, 400); ok('distance refuses a bad map point');
+for (const pth of ['/api/geocode', '/api/reverse']) assert.equal((await call('POST', pth, { body: { q: 'Main Road', lat: 1, lon: 1 } })).status, 401); ok('search and reverse need login');
 globalThis.fetch = async () => { throw new Error('offline'); };
 r = await call('POST', '/api/distance', { token: staff, body: { pickup: 'A', destination: 'B' } }); assert.equal(r.status, 502); ok('map service down -> asks staff to type km');
 globalThis.fetch = realFetch;

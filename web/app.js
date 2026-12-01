@@ -298,11 +298,16 @@
     return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(r.pickup) + '&destination=' + encodeURIComponent(r.destination);
   }
   function stepRoute() {
-    var r = Q.route, link = mapsLink(), fleet = st().fleet || [];
-    return '<div class="card"><h3>Pickup &amp; destination</h3><div class="grid">' + fld('q', 'Pickup address', 'route.pickup', { req: 1, cls: 'wide', ph: 'Street, suburb, town' }) + fld('q', 'Destination address', 'route.destination', { req: 1, cls: 'wide', ph: 'Street, suburb, town' }) +
-      fld('q', 'Date', 'route.serviceDate', { type: 'date' }) + fld('q', 'Time', 'route.serviceTime', { type: 'time' }) + sel('q', 'Towing vehicle', 'route.towVehicle', fleet.length ? fleet : ['']) + '</div></div>' +
-      '<div class="card"><h3>Distance</h3><p class="muted">Press <b>Calculate</b> for an estimate from the map, or type the kilometres yourself. You can always change the numbers.</p>' +
-      '<div class="btnrow"><button class="btn" data-act="calc-dist">Calculate distance</button>' + (link ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + E(link) + '">Check in Google Maps</a>' : '') + '</div><div id="dist-result"></div>' + (Q.geo ? '<div class="map" id="map"></div>' : '') +
+    var r = Q.route, link = mapsLink(), fleet = st().fleet || [], P = pick();
+    function addr(label, path, w) {
+      return '<div class="wide addr-row">' + fld('q', label, path, { req: 1, ph: 'Street, suburb, town' }) + '<button class="btn ghost" data-act="find" data-w="' + w + '">Find</button><span class="pin-ok" title="Set on the map">' + (P[w] ? (w === 'a' ? 'A' : 'B') + ' &#10003;' : '') + '</span></div><div class="wide results" id="res-' + w + '"></div>';
+    }
+    return '<div class="card"><h3>Pickup &amp; destination</h3><div class="grid">' + addr('Pickup address (A)', 'route.pickup', 'a') + addr('Destination address (B)', 'route.destination', 'b') + '</div>' +
+      '<div class="pickbar"><span>Click on the map to set:</span><button type="button" class="seg' + (P.mode === 'a' ? ' on' : '') + '" data-act="pick-mode" data-w="a"><b class="ga">A</b> Pickup</button><button type="button" class="seg' + (P.mode === 'b' ? ' on' : '') + '" data-act="pick-mode" data-w="b"><b class="gb">B</b> Destination</button><button type="button" class="btn small ghost" data-act="my-loc">Use my location</button></div>' +
+      '<div class="map" id="map"></div><p class="muted small">Type an address and press <b>Find</b>, or click the place on the map. Drag to move, + / &minus; or double-click to zoom. When A and B are both set, the distance is worked out by itself.</p>' +
+      '<div class="grid">' + fld('q', 'Date', 'route.serviceDate', { type: 'date' }) + fld('q', 'Time', 'route.serviceTime', { type: 'time' }) + sel('q', 'Towing vehicle', 'route.towVehicle', fleet.length ? fleet : ['']) + '</div></div>' +
+      '<div class="card"><h3>Distance</h3><p class="muted">Worked out from the map, or type the kilometres yourself. You can always change the numbers.</p>' +
+      '<div class="btnrow"><button class="btn" data-act="calc-dist">Calculate distance</button>' + (link ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + E(link) + '">Check in Google Maps</a>' : '') + '</div><div id="dist-result"></div>' +
       '<div class="grid">' + fld('q', 'Pickup to destination (km)', 'route.kmLoaded', { im: 'decimal' }) + fld('q', 'Base to pickup (km)', 'route.kmDead', { im: 'decimal' }) + fld('q', 'Destination back to base (km)', 'route.kmReturn', { im: 'decimal' }) + '</div>' +
       '<div class="checks">' + chk('q', 'Charge for base to pickup', 'route.includeDead') + chk('q', 'Charge for return to base', 'route.includeReturn') + '</div><div id="km-total" class="muted"></div></div>';
   }
@@ -376,7 +381,7 @@
         refresh('pricing');
       }
       if (path === 'pricing.vatEnabled') refresh('pricing');
-      if (path === 'route.pickup' || path === 'route.destination') { Q.geo = null; var mp = $('#map'); if (mp) mp.remove(); }
+      if (path === 'route.pickup' || path === 'route.destination') { Q.geo = null; var P0 = pick(); P0[path === 'route.pickup' ? 'a' : 'b'] = null; pickMarks(); drawMap(); }
       if (path === 'route.pickup' || path === 'route.destination' || path.indexOf('route.km') === 0) { Q.route.distanceSource = 'manual'; }
       persistWip(); updateTotals();
     }
@@ -431,41 +436,77 @@
   }
   async function actCalcDist(btn) {
     var r = Q.route;
-    if (!r.pickup.trim() || !r.destination.trim()) { toast('Enter the pickup and destination first.', 'bad'); return; }
+    var P = pick();
+    if ((!r.pickup.trim() && !P.a) || (!r.destination.trim() && !P.b)) { toast('Set the pickup (A) and destination (B) first: press Find or click the map.', 'bad'); return; }
     busy(btn, true); var out = $('#dist-result'); out.innerHTML = '<div class="notice">Looking up the route...</div>';
     try {
-      var d = await api('POST', '/api/distance', { pickup: r.pickup, destination: r.destination, base: st().base.address || '' });
+      var d = await api('POST', '/api/distance', { pickup: r.pickup, destination: r.destination, pickupPoint: P.a || undefined, destinationPoint: P.b || undefined, base: st().base.address || '' });
+      if (d.geo) { if (!P.a) P.a = d.geo.pickup; if (!P.b) P.b = d.geo.destination; }
       r.kmLoaded = d.loaded.km; r.kmDead = d.dead ? d.dead.km : 0; r.kmReturn = d.return ? d.return.km : 0; r.durationMinutes = d.loaded.minutes; r.distanceSource = 'map';
-      Q.geo = d.geo || null; refresh('route');
+      Q.geo = d.geo || null; P.fitNext = true; refresh('route');
       $('#dist-result').innerHTML = '<div class="notice ok"><b>Estimate from the map: ' + E(d.loaded.km) + ' km, about ' + E(d.loaded.minutes) + ' min.</b><br><small>Pickup found as: ' + E(d.places.pickup) + '<br>Destination found as: ' + E(d.places.destination) + '<br>Check these match what the customer said. Change the km if needed.</small></div>' + (d.places.base ? '' : '<div class="notice warn">Set a base address in Settings to include base-to-pickup and return distances automatically.</div>');
       persistWip(); updateTotals();
     } catch (e) { out.innerHTML = '<div class="notice err">' + E(e.message) + '</div>'; } finally { busy(btn, false); }
   }
 
   // ------------------------------------------------------------------ map (OpenStreetMap tiles; the route line comes from the API)
+  function pick() { if (!Q.pick) Q.pick = { a: null, b: null, mode: 'a', view: null }; return Q.pick; }
+  var DEFAULT_VIEW = { lat: -26.62, lon: 27.95, z: 9 };   // Vaal Triangle / south Gauteng
   function drawMap() {
-    var el = $('#map'); if (!el || !Q || !Q.geo) return;
-    var g = Q.geo, pts = (g.line && g.line.length > 1 ? g.line : [[g.pickup.lat, g.pickup.lon], [g.destination.lat, g.destination.lon]]);
-    var W = Math.max(280, Math.min(el.clientWidth || 560, 900)), H = 250;
-    var lat0 = 90, lat1 = -90, lon0 = 180, lon1 = -180;
-    pts.forEach(function (q) { lat0 = Math.min(lat0, q[0]); lat1 = Math.max(lat1, q[0]); lon0 = Math.min(lon0, q[1]); lon1 = Math.max(lon1, q[1]); });
-    function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
-    var z = 16; for (; z > 3; z--) { var a = px(lat1, lon0, z), b = px(lat0, lon1, z); if (b[0] - a[0] <= W - 80 && b[1] - a[1] <= H - 80) break; }
-    var c = px((lat0 + lat1) / 2, (lon0 + lon1) / 2, z), ox = c[0] - W / 2, oy = c[1] - H / 2, nT = Math.pow(2, z), html = '';
-    for (var ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++) {
-      for (var tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) {
-        if (ty < 0 || ty >= nT) continue;
-        html += '<img alt="" referrerpolicy="origin" src="https://tile.openstreetmap.org/' + z + '/' + (((tx % nT) + nT) % nT) + '/' + ty + '.png" style="left:' + Math.round(tx * 256 - ox) + 'px;top:' + Math.round(ty * 256 - oy) + 'px">';
-      }
+    var el = $('#map'); if (!el || !Q || !T.mapview) return;
+    var P = pick(), mv = el.__mv;
+    if (!mv) {
+      var v = P.view || DEFAULT_VIEW;
+      mv = T.mapview.create(el, { lat: v.lat, lon: v.lon, z: v.z, onClick: mapClick, onView: function (vw) { P.view = vw; } });
     }
-    function xy(q) { var p = px(q[0], q[1], z); return [Math.round((p[0] - ox) * 10) / 10, Math.round((p[1] - oy) * 10) / 10]; }
-    var line = pts.map(function (q) { return xy(q).join(','); }).join(' '), A = xy([g.pickup.lat, g.pickup.lon]), B = xy([g.destination.lat, g.destination.lon]);
-    function pin(p, col, t) { return '<g transform="translate(' + p[0] + ',' + p[1] + ')"><circle r="11" fill="' + col + '" stroke="#fff" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Arial">' + t + '</text></g>'; }
-    var base = ''; if (g.base) { var Q0 = xy([g.base.lat, g.base.lon]); base = '<rect x="' + (Q0[0] - 6) + '" y="' + (Q0[1] - 6) + '" width="12" height="12" fill="#0b1b33" stroke="#fff" stroke-width="2"/>'; }
-    var mins = Number(Q.route.durationMinutes) || 0, dur = mins ? ' &middot; ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min') : '';
-    el.innerHTML = html + '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><polyline points="' + line + '" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><polyline points="' + line + '" fill="none" stroke="#1565d8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' + base + pin(A, '#17874a', 'A') + pin(B, '#d71920', 'B') + '</svg>' + (Number(Q.route.kmLoaded) ? '<div class="badge-km"><b>' + E(Q.route.kmLoaded) + ' km</b>' + dur + '</div>' : '') + '<div class="cap">&copy; OpenStreetMap contributors</div>';
+    var g = Q.geo;
+    mv.setData({ a: P.a, b: P.b, base: g && g.base, line: g && g.line });
+    if (P.fitNext || !P.view) {
+      var pts = [];
+      if (g && g.line) pts = g.line.slice(); if (P.a) pts.push([P.a.lat, P.a.lon]); if (P.b) pts.push([P.b.lat, P.b.lon]);
+      P.fitNext = false;
+      if (pts.length) mv.fit(pts, pts.length === 1 ? 14 : 16); else mv.render();
+    } else mv.render();
   }
-
+  function shortName(n) {
+    var parts = String(n || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x && !/municipality|district|^south africa$|^\d{4}$/i.test(x); });
+    return parts.slice(0, 4).join(', ');
+  }
+  function setField(path, val) { set(Q, path, val); var i = $('[data-f="q|' + path + '"]'); if (i) i.value = val; }
+  function pickMarks() {
+    var P = pick();
+    document.querySelectorAll('.addr-row .pin-ok').forEach(function (x, k) { var w = k === 0 ? 'a' : 'b'; x.innerHTML = P[w] ? (w === 'a' ? 'A' : 'B') + ' &#10003;' : ''; });
+    document.querySelectorAll('[data-act="pick-mode"]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-w') === P.mode); });
+  }
+  // put A or B on a place; name = text for the address box (null = look it up)
+  async function setPoint(w, lat, lon, name, opts) {
+    opts = opts || {};
+    var P = pick(), path = w === 'a' ? 'route.pickup' : 'route.destination';
+    P[w] = { lat: lat, lon: lon };
+    Q.geo = null; Q.route.distanceSource = 'manual';
+    var dr = $('#dist-result'); if (dr) dr.innerHTML = '';
+    if (name) setField(path, shortName(name));
+    else setField(path, lat.toFixed(5) + ', ' + lon.toFixed(5));
+    if (w === 'a' && !P.b) P.mode = 'b'; else if (w === 'b' && !P.a) P.mode = 'a';
+    pickMarks(); if (opts.fit) P.fitNext = true; drawMap(); persistWip(); updateTotals();
+    if (!name) {
+      try { var rv = await api('POST', '/api/reverse', { lat: lat, lon: lon }); if (rv && rv.name && P[w] && P[w].lat === lat && P[w].lon === lon) { setField(path, shortName(rv.name)); persistWip(); updateTotals(); } } catch (e) { /* keep the coordinates */ }
+    }
+    if (P.a && P.b) actCalcDist(null);
+  }
+  function mapClick(lat, lon) { setPoint(pick().mode, lat, lon, null); }
+  async function actFind(w, btn) {
+    var path = w === 'a' ? 'route.pickup' : 'route.destination', q = String(get(Q, path) || '').trim(), box = $('#res-' + w);
+    if (q.length < 3) { toast('Type at least 3 letters of the address first.', 'bad'); return; }
+    busy(btn, true); if (box) box.innerHTML = '<div class="muted small pad">Searching...</div>';
+    try {
+      var r = await api('POST', '/api/geocode', { q: q }), list = r.results || [];
+      Q.pickRes = Q.pickRes || {}; Q.pickRes[w] = list;
+      if (!list.length) { if (box) box.innerHTML = '<div class="notice warn">Not found. Try only the suburb or town, or click the place on the map.</div>'; return; }
+      if (list.length === 1) { if (box) box.innerHTML = ''; return setPoint(w, list[0].lat, list[0].lon, list[0].name, { fit: true }); }
+      if (box) box.innerHTML = '<div class="muted small pad">Choose the right one:</div>' + list.map(function (x, i) { return '<button class="res" data-act="pick-res" data-w="' + w + '" data-i="' + i + '">' + E(shortName(x.name) || x.name) + '</button>'; }).join('');
+    } catch (e) { if (box) box.innerHTML = '<div class="notice err">' + E(e.message) + '</div>'; } finally { busy(btn, false); }
+  }
   // ------------------------------------------------------------------ view one quote
   function waText(q) {
     var co = q.company || st().company, c = q.customer || {}, r = q.route || {}, first = String(c.name || '').split(' ')[0] || 'there';
@@ -632,6 +673,11 @@
     var pos = el.selectionStart; route().then(function () { var n = $('#list-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } });
   }, 350);
 
+  document.addEventListener('keydown', function (ev) {
+    var f = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-f');
+    if (ev.key === 'Enter' && (f === 'q|route.pickup' || f === 'q|route.destination')) { ev.preventDefault(); actFind(f === 'q|route.pickup' ? 'a' : 'b', ev.target.closest('.addr-row').querySelector('[data-act="find"]')); }
+  });
+  window.addEventListener('resize', U.debounce(function () { var m = $('#map'); if (m && m.__mv) m.__mv.render(); }, 200));
   document.addEventListener('change', async function (ev) {
     if (ev.target.id === 'logo-file' && ev.target.files[0]) {
       try { STG.company.logo = await shrinkLogo(ev.target.files[0]); $('#logo-prev').innerHTML = '<img src="' + E(STG.company.logo) + '" alt="Logo">'; toast('Logo ready - press Save settings.', 'ok'); } catch (e) { toast(e.message, 'bad'); }
@@ -662,6 +708,16 @@
     if (act === 'finalize') return actFinalize(el);
     if (act === 'wip-clear') { if (confirm('Clear this quote and start again?')) { localStorage.removeItem('tcsq_wip'); Q = newDraft(); route(); } return; }
     if (act === 'calc-dist') return actCalcDist(el);
+    if (act === 'find') return actFind(el.getAttribute('data-w'), el);
+    if (act === 'pick-res') { var lst = (Q.pickRes || {})[el.getAttribute('data-w')] || [], it = lst[Number(el.getAttribute('data-i'))]; if (it) { $('#res-' + el.getAttribute('data-w')).innerHTML = ''; setPoint(el.getAttribute('data-w'), it.lat, it.lon, it.name, { fit: true }); } return; }
+    if (act === 'pick-mode') { pick().mode = el.getAttribute('data-w'); pickMarks(); return; }
+    if (act === 'my-loc') {
+      if (!navigator.geolocation) { toast('This device cannot give its location.', 'bad'); return; }
+      busy(el, true);
+      navigator.geolocation.getCurrentPosition(function (pos) { busy(el, false); setPoint(pick().mode, Math.round(pos.coords.latitude * 1e6) / 1e6, Math.round(pos.coords.longitude * 1e6) / 1e6, null, { fit: true }); },
+        function (err) { busy(el, false); toast(err && err.code === 1 ? 'Location permission was refused. Allow it in the browser, or click the map.' : 'Could not get your location (it needs https and signal).', 'bad'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      return;
+    }
     if (act === 'add-extra') { Q.pricing.extras = Q.pricing.extras || []; Q.pricing.extras.push({ label: '', amount: '' }); $('#extras').innerHTML = Q.pricing.extras.map(extraRow).join(''); return; }
     if (act === 'del-extra') { Q.pricing.extras.splice(Number(el.getAttribute('data-i')), 1); $('#extras').innerHTML = Q.pricing.extras.map(extraRow).join(''); persistWip(); updateTotals(); return; }
     if (act === 'pick-cust') {

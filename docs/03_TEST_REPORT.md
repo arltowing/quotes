@@ -1,4 +1,4 @@
-# TCS Quote - Test Report (Version 1.0, pack REV2 + built-in logo)
+# TCS Quote - Test Report (Version 1.0, pack REV4: clickable map + Find)
 
 ## Summary
 Every automated suite below passed. They run against a **test copy** of the environment, not your live Neon database and not real Google, WhatsApp or OpenStreetMap servers. Section 3 lists what has *not* been seen working yet.
@@ -7,9 +7,10 @@ Every automated suite below passed. They run against a **test copy** of the envi
 | Suite | What it covers | Result |
 |---|---|---|
 | `tests/calc.test.js` | Price rules; worked example R450 + 86 km x R18 + R350 + R120 + 15% VAT = **R2,838.20**; km legs, surcharge, minimum charge, waiting, extras, discount cap, cents rounding, 2,000 random quotes; app and API use the identical calculation | Pass |
-| `tests/api.test.mjs` | **68 checks** of the real API code and SQL: login allow-list, owner/staff rights, settings, quotes, server recalculates totals, numbering, offline-retry safe, locking of sent quotes, customer link (no banking details / ID numbers / staff e-mails), accept/decline, expiry, revise/supersede, delete/restore, search, stats, CSV (formula-injection safe), backup, **route line for the map (downsampled to 140 points)**, disabled user locked out | Pass |
+| `tests/api.test.mjs` | **76 checks** of the real API code and SQL: login allow-list, owner/staff rights, settings, quotes, server recalculates totals, numbering, offline-retry safe, locking of sent quotes, customer link (no banking details / ID numbers / staff e-mails), accept/decline, expiry, revise/supersede, delete/restore, search, stats, CSV (formula-injection safe), backup, **route line for the map (downsampled to 140 points), address search with choices, address of a clicked point, distance from map points, refusal of bad points**, disabled user locked out | Pass |
 | `tests/pdf.test.js` | PDF: one page, multi-page, draft watermark, long text, special characters; HTML preview escapes hostile text | Pass |
 | `tests/e2e.py` | **44 checks** in Chromium at phone size: sign-in, settings, 4-step quote, live totals, distance, WhatsApp/e-mail links, PDF, customer link in a separate browser, accept, offline draft + auto-upload, offline app start, revise, customers, delete/restore, CSV, staff limits, session expiry, desktop smoke test | Pass |
+| `tests/e2e_map.py` | **28 checks** (desktop and phone/touch): Find with several results -> choose; single result used at once; Enter = Find; not-found message; click/tap sets B at the right place (checked independently against map maths, within ~1-2 screen pixels); clicked point gets a short readable address; distance worked out by itself from the two points; route line + pins fitted on screen; zoom button; dragging moves the map without setting a point; typing a new address removes the stale pin and route; total updates | Pass |
 | `tests/e2e_desktop.py` | **26 checks** in Chromium at 1500 px: header (brand/logo, date/time, user), status bar, one-page form, **live preview updates while typing**, **map with route line + A/B pins**, **map tile maths verified independently**, R2,838.20 in bar and preview, stepper scrolling, PDF preview download, Review & send, finalise, switching to phone width and back without losing data | Pass |
 
 No browser console errors in any suite. The built-in logo was checked inside the real app (header, sign-in page, Settings preview, live preview, customer page, phone header) and in a PDF downloaded from the customer page. Test screenshots are in `docs/screens/` (the map there shows plain grey test tiles, not real map tiles).
@@ -18,7 +19,8 @@ No browser console errors in any suite. The built-in logo was checked inside the
 - The API ran on a SQLite stand-in for Neon PostgreSQL and a stand-in for the `hono` package. The test refuses mismatched query parameters, but PostgreSQL itself has not run the REV2 code.
 - Google sign-in was a test button; map services (OpenStreetMap geocoding, OSRM routing and the map **tiles**) were fixed test answers.
 
-## 3. NOT yet proven - confirm with the first-run checklist
+## 3. NOT yet proven
+0. **The new map with real OpenStreetMap tiles and the real search/reverse service** - in the tests the tiles were plain test images and the search answers were fixed. The free OpenStreetMap services ask for light use (search only on a button press - which is how it is built) and may be slow or refuse sometimes. - confirm with the first-run checklist
 1. **Real map tiles.** The tile positions are computed correctly (checked independently), but images from `tile.openstreetmap.org` were never loaded here. Some company networks block that address; the km and the route line still work then.
 2. **Live Neon after this update** - run `RUN_DEPLOY.bat` once; `RUN_TEST.bat` and a first quote prove it.
 3. **Accuracy of the free distance service** for your area (it always shows the addresses it found, so a person can check).

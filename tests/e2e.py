@@ -1,6 +1,8 @@
 # Run: node --no-warnings tests/harness/serve.mjs &   then   python tests/e2e.py
 # Drives the real web app in Chromium against the real API code (SQLite test shim, stubbed map services, stubbed Google button).
-import os, glob, json, re, sys, time
+import os, glob, io, json, re, sys, time
+from PIL import Image as _I
+_b = io.BytesIO(); _I.new('RGB', (256, 256), (226, 234, 218)).save(_b, 'PNG'); TILE = _b.getvalue()
 from playwright.sync_api import sync_playwright, expect
 
 BASE = 'http://localhost:' + os.environ.get('TCSQ_PORT', '8765')
@@ -18,7 +20,7 @@ def F(root, path): return f'[data-f="{root}|{path}"]'
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=EXE, args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, accept_downloads=True, permissions=['clipboard-read', 'clipboard-write'])
-    ctx.add_init_script(GOOGLE_STUB); ctx.route('https://accounts.google.com/**', lambda r: r.abort())
+    ctx.add_init_script(GOOGLE_STUB); ctx.route('https://accounts.google.com/**', lambda r: r.abort()); ctx.route('https://tile.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=TILE))
     page = ctx.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
@@ -57,7 +59,7 @@ with sync_playwright() as p:
     page.fill(F('q', 'route.pickup'), '12 Main Road, Vanderbijlpark'); page.fill(F('q', 'route.destination'), '45 Industrial Road, Johannesburg')
     page.click('[data-act="calc-dist"]'); page.wait_for_selector('#dist-result .notice.ok')
     km = float(page.input_value(F('q', 'route.kmLoaded'))); assert 80 < km < 90, km
-    assert 'Found:' in page.inner_text('#dist-result'); ok(f'distance estimate filled in ({km} km) and found addresses shown for checking')
+    assert 'Found' in page.inner_text('#dist-result'); ok(f'distance estimate filled in ({km} km) and found addresses shown for checking')
     assert page.is_visible('a:has-text("Check in Google Maps")'); ok('Google Maps check link offered')
     page.screenshot(path=SH + '04_editor_route_mobile.png', full_page=True)
     page.fill(F('q', 'route.kmLoaded'), '86'); page.uncheck(F('q', 'route.includeDead')); page.uncheck(F('q', 'route.includeReturn'))
@@ -140,7 +142,7 @@ with sync_playwright() as p:
     page.screenshot(path=SH + '11_backup_mobile.png')
 
     # staff login in a clean context
-    ctx3 = b.new_context(viewport={'width': 390, 'height': 844}); ctx3.add_init_script(GOOGLE_STUB + "window.__testEmail='staff@gmail.com';"); ctx3.route('https://accounts.google.com/**', lambda r: r.abort()); sp = ctx3.new_page(); sp.on('pageerror', lambda e: errors.append('staff pageerror: ' + str(e)))
+    ctx3 = b.new_context(viewport={'width': 390, 'height': 844}); ctx3.add_init_script(GOOGLE_STUB + "window.__testEmail='staff@gmail.com';"); ctx3.route('https://accounts.google.com/**', lambda r: r.abort()); ctx3.route('https://tile.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=TILE)); sp = ctx3.new_page(); sp.on('pageerror', lambda e: errors.append('staff pageerror: ' + str(e)))
     sp.goto(BASE + '/'); sp.wait_for_selector('#fake-google'); sp.click('#fake-google'); sp.wait_for_selector('.hero')
     assert sp.locator('a[href="#/settings"]').count() == 1  # nav item exists but hidden on mobile via CSS; staff must not see Users
     assert sp.locator('a[href="#/users"]').count() == 0; sp.goto(BASE + '/#/settings'); sp.wait_for_selector('.card'); assert 'Only the owner' in sp.inner_text('#view'); ok('staff cannot open Settings/Users (UI) - API also refuses (tested separately)')
@@ -165,7 +167,7 @@ with sync_playwright() as p:
     page.goto(BASE + '/#/quotes'); page.wait_for_selector('#fake-google', timeout=8000); ok('expired/revoked session sends the user back to the sign-in screen')
 
     # ---- desktop layout
-    dctx = b.new_context(viewport={'width': 1366, 'height': 800}); dctx.add_init_script(GOOGLE_STUB); dctx.route('https://accounts.google.com/**', lambda r: r.abort()); dp = dctx.new_page(); dp.on('pageerror', lambda e: errors.append('desktop pageerror: ' + str(e)))
+    dctx = b.new_context(viewport={'width': 1366, 'height': 800}); dctx.add_init_script(GOOGLE_STUB); dctx.route('https://accounts.google.com/**', lambda r: r.abort()); dctx.route('https://tile.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=TILE)); dp = dctx.new_page(); dp.on('pageerror', lambda e: errors.append('desktop pageerror: ' + str(e)))
     dp.goto(BASE + '/'); dp.wait_for_selector('#fake-google'); dp.click('#fake-google'); dp.wait_for_selector('.stats')
     dp.screenshot(path=SH + '12_home_desktop.png')
     dp.goto(BASE + '/#/quote/new'); dp.wait_for_selector('#step'); dp.screenshot(path=SH + '13_editor_desktop.png')
